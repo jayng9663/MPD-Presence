@@ -211,8 +211,8 @@ std::vector<std::pair<std::string, double>> json_get_release_ids_search(
 
 	std::string url =
 		"https://musicbrainz.org/ws/2/release/?query=artist:%22" +
-		url_encode(artist) + "%22%20release:%22" +
-		url_encode(album) + "%22%20date:" +
+		url_encode(artist) + "%22%20AND%20release:%22" +
+		url_encode(album) + "%22%20AND%20date:" +
 		url_encode(date) + "&fmt=json";
 
 	std::string response = get_response(url);
