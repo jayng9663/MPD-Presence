@@ -37,6 +37,7 @@ add_executable(MPD-Presence
     src/rpc.cpp
     src/mpd.cpp
     src/album_art.cpp
+    src/cache.cpp
     src/util.cpp
 )
 

@@ -17,9 +17,11 @@ add_executable(mpd-presence-tests
     test_util.cpp
     test_album_art_urls.cpp
     test_album_art_parsing.cpp
+    test_cache.cpp
     test_live_fixtures.cpp
     ${CMAKE_SOURCE_DIR}/src/util.cpp
     ${CMAKE_SOURCE_DIR}/src/album_art.cpp
+    ${CMAKE_SOURCE_DIR}/src/cache.cpp
 )
 
 target_include_directories(mpd-presence-tests PRIVATE

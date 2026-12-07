@@ -10,6 +10,7 @@
 #include "config.hpp"
 #include "logger.hpp"
 #include "util.hpp"
+#include "cache.hpp"
 
 static MPDState g_mpd;
 
@@ -155,12 +156,14 @@ void fetchMPDInfo() {
 std::string getMPDFingerprint() {
 	// Chromaprint fingerprinting decodes the whole file, so compute it once per
 	// file and cache the result (even on failure, so we don't retry every call).
-	static std::string cachedUri;
-	static std::string cachedFingerprint;
-
+	// The cache is the shared on-disk JSON cache, keyed by song URI, so
+	// fingerprints survive restarts too.
 	const std::string& uri = g_mpd.uri;
 	if (!g_mpd.valid || uri.empty()) return {};
-	if (uri == cachedUri) return cachedFingerprint;
+
+	std::string cached;
+	if (cache::get_entry("fp", uri, cached)) return cached;
+
 	if (!ensureConnected()) return {};
 
 	std::vector<char> buffer(8192);
@@ -182,8 +185,7 @@ std::string getMPDFingerprint() {
 		}
 	}
 
-	cachedUri         = uri;
-	cachedFingerprint = fingerprint;
+	cache::set_entry("fp", uri, fingerprint);
 	return fingerprint;
 }
 

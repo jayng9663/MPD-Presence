@@ -6,9 +6,9 @@
 #include <iostream>
 #include <vector>
 #include <cctype>
-#include <unordered_map>
 #include <string>
 #include "logger.hpp"
+#include "cache.hpp"
 
 namespace {
 
@@ -41,6 +41,33 @@ namespace {
 		}
 
 		return encoded;
+	}
+
+	// Encode/decode MusicBrainz search results for the on-disk cache
+	// (JSON array of [releaseId, score] pairs).
+	std::string encode_search_results(
+			const std::vector<std::pair<std::string, double>>& results)
+	{
+		nlohmann::json arr = nlohmann::json::array();
+		for (const auto& [id, score] : results)
+			arr.push_back({id, score});
+		return arr.dump();
+	}
+
+	std::vector<std::pair<std::string, double>> decode_search_results(const std::string& encoded)
+	{
+		std::vector<std::pair<std::string, double>> results;
+		try {
+			auto arr = nlohmann::json::parse(encoded);
+			if (arr.is_array()) {
+				for (const auto& e : arr)
+					if (e.is_array() && e.size() == 2 && e[0].is_string() && e[1].is_number())
+						results.emplace_back(e[0].get<std::string>(), e[1].get<double>());
+			}
+		} catch (const std::exception& e) {
+			LOG_ERR("Corrupt cached search entry: " << e.what());
+		}
+		return results;
 	}
 
 	// Static curl handle for reuse
@@ -79,12 +106,6 @@ namespace {
 
 		return response;
 	}
-
-	// Simple cache for search results
-	static std::unordered_map<std::string, std::vector<std::pair<std::string, double>>> search_cache;
-
-	// Cache for cover art existence checks, keyed by image URL
-	static std::unordered_map<std::string, bool> cover_art_cache;
 
 } // anonymous namespace
 
@@ -181,11 +202,11 @@ std::vector<std::pair<std::string, double>> json_get_release_ids_search(
 {
 	std::string cache_key = "mb:" + artist + ":" + album + ":" + date;
 
-	// Check if result is cached
-	auto cached = search_cache.find(cache_key);
-	if (cached != search_cache.end()) {
+	// Check if result is cached (on-disk JSON cache)
+	std::string cached;
+	if (cache::get_entry("search", cache_key, cached)) {
 		LOG_DEBUG("Using cached MusicBrainz results for: " << cache_key);
-		return cached->second;
+		return decode_search_results(cached);
 	}
 
 	std::string url =
@@ -203,7 +224,7 @@ std::vector<std::pair<std::string, double>> json_get_release_ids_search(
 	auto releaseIds = parse_release_ids_search(response, scoreThreshold);
 
 	// Cache result
-	search_cache[cache_key] = releaseIds;
+	cache::set_entry("search", cache_key, encode_search_results(releaseIds));
 	return releaseIds;
 }
 
@@ -234,12 +255,12 @@ bool cover_art_exists(const std::string& id)
 
 bool image_exists(const std::string& art_url)
 {
-	// Check cache first
-	auto cached = cover_art_cache.find(art_url);
-	if (cached != cover_art_cache.end()) {
+	// Check cache first (on-disk JSON cache)
+	std::string cached;
+	if (cache::get_entry("cover", art_url, cached)) {
 		LOG_DEBUG("Using cached cover art check for: " << art_url
-				<< " (result: " << (cached->second ? "true" : "false") << ")");
-		return cached->second;
+				<< " (result: " << cached << ")");
+		return cached == "true";
 	}
 
 	LOG_DEBUG("Checking cover art existence at URL: " << art_url);
@@ -264,7 +285,7 @@ bool image_exists(const std::string& art_url)
 	bool exists = (res == CURLE_OK && code == 200);
 	// Only cache definitive answers, so a network error or 5xx doesn't
 	// hide this album's art until restart
-	if (code == 200 || code == 404) cover_art_cache[art_url] = exists;
+	if (code == 200 || code == 404) cache::set_entry("cover", art_url, exists ? "true" : "false");
 	LOG_DEBUG("Cover art check for " << art_url
 			<< " returned: " << (exists ? "true" : "false")
 			<< " (HTTP " << code << ")");

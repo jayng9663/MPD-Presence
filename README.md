@@ -153,4 +153,4 @@ The first method that finds art wins. If none does, the default `mpd` placeholde
 
 If `BUTTON1LABEL`/`BUTTON1URL` are set, the first button becomes **"View Album"** (linking to the MusicBrainz release page) for tracks where art was found, and shows your configured button for all other tracks.
 
-MusicBrainz search results and Cover Art Archive checks are cached in memory for the lifetime of the process, so repeated lookups for the same album are free. Network errors are not cached, so a failed check is retried on the next track from that album.
+MusicBrainz search results, Cover Art Archive checks, and Chromaprint fingerprints are cached in a JSON file at `~/.local/share/mpd-presence/cache.json` (or `$XDG_DATA_HOME/mpd-presence/cache.json`), so repeated lookups for the same album are free — even across restarts. Network errors are not cached, so a failed check is retried on the next track from that album.
