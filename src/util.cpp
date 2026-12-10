@@ -1,6 +1,7 @@
 #include "util.hpp"
 #include <sstream>
 #include <cctype>
+#include <string_view>
 #include <utility>
 
 namespace util {
@@ -35,6 +36,14 @@ namespace util {
 		for (size_t i = 0; i < 4; ++i)
 			if (!std::isdigit(static_cast<unsigned char>(date[i]))) return date;
 		return date.substr(0, 4);
+	}
+
+	bool path_in_folder(const std::string& path, const std::string& dir) {
+		std::string_view d = dir;
+		while (d.size() > 1 && d.back() == '/') d.remove_suffix(1);
+		if (d == "/") return path.starts_with('/');
+		if (!path.starts_with(d)) return false;
+		return path.size() == d.size() || path[d.size()] == '/';
 	}
 
 	namespace {

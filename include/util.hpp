@@ -19,6 +19,11 @@ namespace util {
 	// unchanged if it doesn't start with four digits.
 	std::string year_from_date(const std::string& date);
 
+	// Whether 'path' is the folder 'dir' or inside it, comparing whole path
+	// parts: "Music/ASMR/a.flac" is in "Music/ASMR", "Music/ASMR Collection/
+	// a.flac" is not. A trailing '/' on 'dir' is ignored.
+	bool path_in_folder(const std::string& path, const std::string& dir);
+
 	// Make UTF-8 text fit a Discord activity field, which Discord rejects
 	// (dropping the whole update) unless it is 2..maxLen characters long.
 	// Length is counted in UTF-16 units, as Discord does, so emoji count as 2.

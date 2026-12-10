@@ -93,7 +93,7 @@ int main(int argc, char* argv[]) {
 				for (const auto& p : ignoreList) {
 					// Strip leading slash so "/ASMR" matches "music_folder/ASMR/..."
 					const std::string rel = (!p.empty() && p[0] == '/') ? p.substr(1) : p;
-					if (fp.find(musicFolder + rel) == 0) return true;
+					if (util::path_in_folder(fp, musicFolder + rel)) return true;
 				}
 				return false;
 			}();

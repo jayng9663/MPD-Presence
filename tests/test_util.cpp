@@ -103,3 +103,23 @@ TEST_CASE("fit_discord_text: emoji count as two units (UTF-16 surrogate pair)") 
 	// maxLen 5: room for 4 units before the ellipsis -> two emoji
 	CHECK(util::fit_discord_text(emoji, 5) == "🎵🎵…");
 }
+
+TEST_CASE("path_in_folder: matches the folder and anything inside it") {
+	CHECK(util::path_in_folder("/music/ASMR/track.flac", "/music/ASMR"));
+	CHECK(util::path_in_folder("/music/ASMR/sub/track.flac", "/music/ASMR"));
+	CHECK(util::path_in_folder("/music/ASMR", "/music/ASMR"));
+	CHECK(util::path_in_folder("/music/ASMR/track.flac", "/music/ASMR/"));
+}
+
+TEST_CASE("path_in_folder: a folder whose name only starts the same doesn't match") {
+	CHECK_FALSE(util::path_in_folder("/music/ASMR Collection/track.flac", "/music/ASMR"));
+	CHECK_FALSE(util::path_in_folder("/music/ASMRtrack.flac", "/music/ASMR"));
+	CHECK_FALSE(util::path_in_folder("/music/Other/track.flac", "/music/ASMR"));
+	CHECK_FALSE(util::path_in_folder("/mus", "/music"));
+}
+
+TEST_CASE("path_in_folder: non-ASCII folder names") {
+	const std::string dir = "/home/user/Music/音楽・Live";
+	CHECK(util::path_in_folder(dir + "/a.flac", dir));
+	CHECK_FALSE(util::path_in_folder(dir + " 2/a.flac", dir));
+}
