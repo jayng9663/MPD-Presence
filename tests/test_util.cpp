@@ -123,3 +123,21 @@ TEST_CASE("path_in_folder: non-ASCII folder names") {
 	CHECK(util::path_in_folder(dir + "/a.flac", dir));
 	CHECK_FALSE(util::path_in_folder(dir + " 2/a.flac", dir));
 }
+
+TEST_CASE("lucene_escape: plain text is unchanged") {
+	CHECK(util::lucene_escape("") == "");
+	CHECK(util::lucene_escape("David Bowie") == "David Bowie");
+	CHECK(util::lucene_escape("亜咲花") == "亜咲花");
+}
+
+TEST_CASE("lucene_escape: quotes and backslashes can't break out of a phrase") {
+	CHECK(util::lucene_escape(R"("Heroes")") == R"(\"Heroes\")");
+	CHECK(util::lucene_escape(R"(a\b)") == R"(a\\b)");
+}
+
+TEST_CASE("lucene_escape: every query syntax character is escaped") {
+	CHECK(util::lucene_escape("+-&|!(){}[]^\"~*?:\\/") ==
+			R"(\+\-\&\|\!\(\)\{\}\[\]\^\"\~\*\?\:\\\/)");
+	CHECK(util::lucene_escape("2020-10-14") == R"(2020\-10\-14)");
+	CHECK(util::lucene_escape("AC/DC: Live!") == R"(AC\/DC\: Live\!)");
+}

@@ -24,6 +24,11 @@ namespace util {
 	// a.flac" is not. A trailing '/' on 'dir' is ignored.
 	bool path_in_folder(const std::string& path, const std::string& dir);
 
+	// Backslash-escape Lucene query syntax characters (+ - & | ! ( ) { } [ ]
+	// ^ " ~ * ? : \ /) so text from tags is searched for literally, e.g.
+	// inside release:"..." in a MusicBrainz search.
+	std::string lucene_escape(const std::string& text);
+
 	// Make UTF-8 text fit a Discord activity field, which Discord rejects
 	// (dropping the whole update) unless it is 2..maxLen characters long.
 	// Length is counted in UTF-16 units, as Discord does, so emoji count as 2.

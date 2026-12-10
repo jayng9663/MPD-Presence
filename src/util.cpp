@@ -46,6 +46,17 @@ namespace util {
 		return path.size() == d.size() || path[d.size()] == '/';
 	}
 
+	std::string lucene_escape(const std::string& text) {
+		static constexpr std::string_view SPECIAL = "+-&|!(){}[]^\"~*?:\\/";
+		std::string out;
+		out.reserve(text.size());
+		for (char c : text) {
+			if (SPECIAL.find(c) != std::string_view::npos) out += '\\';
+			out += c;
+		}
+		return out;
+	}
+
 	namespace {
 		// Byte length and UTF-16 length of the UTF-8 sequence starting at
 		// text[pos]. Invalid bytes count as one byte / one unit each.
