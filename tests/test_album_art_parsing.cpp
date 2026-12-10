@@ -13,13 +13,33 @@ TEST_CASE("parse_release_ids_fingerprint: real AcoustID lookup response") {
 	auto json = read_fixture("acoustid_lookup_higurashi.json");
 	auto ids = parse_release_ids_fingerprint(json);
 
-	// AcoustID's top (highest-confidence) match for this fingerprint listed
-	// 8 release IDs, in this order.
+	// Two results (scores 0.94 and 0.80) both pass the default 0.7 minimum.
+	// The second one only repeats releases of the first, so after removing
+	// duplicates the 8 release IDs of the top result remain, in order.
 	REQUIRE(ids.size() == 8);
 	CHECK(ids[0] == "fb267625-79d7-481a-ac6b-fcc9a10dd397");
 	CHECK(ids[1] == "0b9c7235-a4f2-455c-a9e1-a879c79c3105");
 	CHECK(ids[4] == "8682a143-8583-4918-970f-a67d63a246bc");
 	CHECK(ids[7] == "f270992e-efcc-4976-8679-fb8c60213316");
+}
+
+TEST_CASE("parse_release_ids_fingerprint: results below the minimum score are skipped") {
+	auto json = read_fixture("acoustid_lookup_higurashi.json");
+	CHECK(parse_release_ids_fingerprint(json, 0.95).empty());
+	CHECK(parse_release_ids_fingerprint(json, 0.9).size() == 8);
+}
+
+TEST_CASE("parse_release_ids_fingerprint: a top result without releases doesn't end the search") {
+	auto ids = parse_release_ids_fingerprint(R"({"status":"ok","results":[
+		{"id":"rec-a","score":0.99},
+		{"id":"rec-b","score":0.90,"releases":[{"id":"rel-1"},{"id":"rel-2"}]},
+		{"id":"rec-c","score":0.85,"releases":[{"id":"rel-2"},{"id":"rel-3"}]},
+		{"id":"rec-d","score":0.20,"releases":[{"id":"rel-wrong"}]}
+	]})");
+	REQUIRE(ids.size() == 3);
+	CHECK(ids[0] == "rel-1");
+	CHECK(ids[1] == "rel-2");
+	CHECK(ids[2] == "rel-3");
 }
 
 TEST_CASE("parse_release_ids_fingerprint: empty/garbage JSON yields no IDs") {

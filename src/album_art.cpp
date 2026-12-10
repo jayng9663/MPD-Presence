@@ -3,6 +3,7 @@
 #include <curl/curl.h>
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <iostream>
 #include <vector>
 #include <cctype>
@@ -161,37 +162,45 @@ parse_release_ids_search(const std::string& json, double scoreThreshold)
 }
 
 std::vector<std::string>
-parse_release_ids_fingerprint(const std::string& json)
+parse_release_ids_fingerprint(const std::string& json, double minScore)
 {
 	std::vector<std::string> releaseIds;
 
 	try {
 		auto root = nlohmann::json::parse(json);
 
-		// More robust parsing
-		if (root.contains("results") && 
-				root["results"].is_array() && 
-				!root["results"].empty()) {
-
-			const auto& result = root["results"][0];
-			if (result.contains("releases") && 
-					result["releases"].is_array()) {
-
-				LOG_DEBUG("Found " << result["releases"].size() 
-						<< " releases in AcoustID response");
-
-				for (const auto& r : result["releases"]) {
-					if (r.contains("id")) {
-						releaseIds.push_back(r["id"]);
-						LOG_DEBUG("Added release ID: " << r["id"]);
-					}
-				}
-			} else {
-				LOG_DEBUG("No 'releases' field in AcoustID result");
-			}
-		} else {
+		if (!root.contains("results") || !root["results"].is_array()) {
 			LOG_DEBUG("No valid results found in AcoustID response");
+			return releaseIds;
 		}
+
+		// Results come best match first. Take the releases of every result
+		// that is confident enough, so a top result without releases doesn't
+		// end the search, and a weak match can't pick the wrong cover.
+		for (const auto& result : root["results"]) {
+			if (!result.contains("score") || !result["score"].is_number()) continue;
+			const double score = result["score"];
+			if (score < minScore) {
+				LOG_DEBUG("Skipping AcoustID result with score " << score
+						<< " (below " << minScore << ")");
+				continue;
+			}
+			if (!result.contains("releases") || !result["releases"].is_array()) continue;
+
+			LOG_DEBUG("AcoustID result with score " << score << " has "
+					<< result["releases"].size() << " releases");
+
+			for (const auto& r : result["releases"]) {
+				if (!r.contains("id") || !r["id"].is_string()) continue;
+				std::string id = r["id"];
+				if (std::find(releaseIds.begin(), releaseIds.end(), id) != releaseIds.end())
+					continue; // the same release often appears under several results
+				LOG_DEBUG("Added release ID: " << id);
+				releaseIds.push_back(std::move(id));
+			}
+		}
+
+		if (releaseIds.empty()) LOG_DEBUG("No releases in confident AcoustID results");
 
 	} catch (const std::exception& e) {
 		LOG_ERR("JSON parsing error in AcoustID: " << e.what());

@@ -56,9 +56,10 @@ std::vector<std::pair<std::string, double>>
 parse_release_ids_search(const std::string& json, double scoreThreshold);
 
 // Parses an AcoustID /v2/lookup response and returns the release IDs of
-// the first (highest-confidence) matching recording, in response order.
+// every result scoring at least minScore (0..1), best result first, without
+// duplicates.
 std::vector<std::string>
-parse_release_ids_fingerprint(const std::string& json);
+parse_release_ids_fingerprint(const std::string& json, double minScore = 0.7);
 
 // Cover Art Archive / MusicBrainz URL helpers
 bool cover_art_exists(const std::string& id);
