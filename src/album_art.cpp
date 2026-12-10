@@ -104,6 +104,13 @@ namespace {
 			return {};
 		}
 
+		// Rate-limit (503) and other error bodies must not be parsed as a
+		// real "no match" answer, or that answer would be cached for good
+		if (httpCode < 200 || httpCode >= 300) {
+			LOG_ERR("HTTP " << httpCode << " for URL: " << url);
+			return {};
+		}
+
 		return response;
 	}
 
@@ -218,6 +225,13 @@ std::vector<std::pair<std::string, double>> json_get_release_ids_search(
 	std::string response = get_response(url);
 	if (response.empty()) {
 		LOG_ERR("Empty response from MusicBrainz for: " << url);
+		return {};
+	}
+
+	// Only a well-formed search result is a definitive answer worth caching
+	const auto root = nlohmann::json::parse(response, nullptr, false);
+	if (root.is_discarded() || !root.is_object() || !root.contains("releases")) {
+		LOG_ERR("Unexpected MusicBrainz response for: " << url);
 		return {};
 	}
 
