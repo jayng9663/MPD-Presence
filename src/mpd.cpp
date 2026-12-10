@@ -2,7 +2,7 @@
 #include <vector>
 #include <chrono>
 #include <algorithm>
-#include <cerrno>
+#include <unordered_set>
 
 #include <mpd/client.h>
 
@@ -153,36 +153,58 @@ void fetchMPDInfo() {
 	// NOTE: do NOT free g_conn here -- it is persistent
 }
 
+// Ask MPD for the song's Chromaprint fingerprint. Reads the reply pair
+// directly instead of using mpd_run_getfingerprint_chromaprint(), whose
+// fixed-size buffer has undefined behaviour (truncation or failure, with no
+// errno to tell) when the fingerprint doesn't fit. Empty on failure.
+static std::string fetchFingerprint(const std::string& uri) {
+	std::string fingerprint;
+
+	if (mpd_send_getfingerprint(g_conn, uri.c_str())) {
+		if (mpd_pair* pair = mpd_recv_pair_named(g_conn, "chromaprint")) {
+			fingerprint = pair->value;
+			mpd_return_pair(g_conn, pair);
+		}
+		if (!mpd_response_finish(g_conn)) fingerprint.clear();
+	}
+
+	if (mpd_connection_get_error(g_conn) != MPD_ERROR_SUCCESS) {
+		LOG_ERR("Error getting fingerprint for " << uri << ": "
+				<< mpd_connection_get_error_message(g_conn));
+		// Recoverable (server) errors keep the persistent connection usable;
+		// otherwise it stays errored and ensureConnected() reconnects
+		mpd_connection_clear_error(g_conn);
+		return {};
+	}
+
+	if (fingerprint.empty()) LOG_ERR("MPD returned no fingerprint for " << uri);
+	return fingerprint;
+}
+
 std::string getMPDFingerprint() {
-	// Chromaprint fingerprinting decodes the whole file, so compute it once per
-	// file and cache the result (even on failure, so we don't retry every call).
-	// The cache is the shared on-disk JSON cache, keyed by song URI, so
-	// fingerprints survive restarts too.
+	// Chromaprint fingerprinting decodes the whole file, so successful results
+	// are kept in the shared on-disk JSON cache, keyed by song URI, and survive
+	// restarts. Failures are only remembered for this run: a transient MPD
+	// error (timeout, dropped connection) must not block the song for good.
 	const std::string& uri = g_mpd.uri;
 	if (!g_mpd.valid || uri.empty()) return {};
 
 	std::string cached;
-	if (cache::get_entry("fp", uri, cached)) return cached;
+	if (cache::get_entry("fp", uri, cached) && !cached.empty()) return cached;
+
+	static std::unordered_set<std::string> failedThisRun;
+	if (failedThisRun.contains(uri)) return {};
 
 	if (!ensureConnected()) return {};
 
-	std::vector<char> buffer(8192);
-	std::string fingerprint;
-
-	while (true) {
-		const char* fp = mpd_run_getfingerprint_chromaprint(
-				g_conn, uri.c_str(), buffer.data(), buffer.size());
-		if (fp) {
-			fingerprint = fp;
-			break;
-		} else if (errno == ERANGE) {
-			buffer.resize(buffer.size() * 2);
-		} else {
-			LOG_ERR("Error getting fingerprint");
-			// Clear the error so the persistent connection stays usable
-			mpd_connection_clear_error(g_conn);
-			break;
-		}
+	std::string fingerprint = fetchFingerprint(uri);
+	if (fingerprint.empty()) {
+		// MPD answered but couldn't fingerprint it: don't make it decode the
+		// file again this run. A lost connection leaves the error set, so
+		// that song is retried once MPD is back.
+		if (mpd_connection_get_error(g_conn) == MPD_ERROR_SUCCESS)
+			failedThisRun.insert(uri);
+		return {};
 	}
 
 	cache::set_entry("fp", uri, fingerprint);
