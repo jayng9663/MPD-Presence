@@ -61,9 +61,13 @@ json_get_release_ids_fingerprint(
 
 // Parses a MusicBrainz /ws/2/release/ search response and returns every
 // release scoring at or above scoreThreshold, best first (ties keep the
-// response order).
+// response order). When album / artist are given, a release is only kept
+// if its title is the album (or the album without trailing bracketed text)
+// and it is credited to the artist, ignoring case, width, spaces and
+// punctuation.
 std::vector<std::pair<std::string, double>>
-parse_release_ids_search(const std::string& json, double scoreThreshold);
+parse_release_ids_search(const std::string& json, double scoreThreshold,
+		const std::string& artist = {}, const std::string& album = {});
 
 // Parses an AcoustID /v2/lookup response and returns the release IDs of
 // every result scoring at least minScore (0..1), best result first, without

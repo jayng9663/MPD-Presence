@@ -163,3 +163,26 @@ TEST_CASE("strip_bracket_suffix: leaves titles without a trailing bracket alone"
 	CHECK(util::strip_bracket_suffix("[Untitled]") == "[Untitled]");
 	CHECK(util::strip_bracket_suffix("Album missing)") == "Album missing)");
 }
+
+TEST_CASE("normalize_name: ignores case, spaces and punctuation") {
+	CHECK(util::normalize_name("I Believe What You Said") == "ibelievewhatyousaid");
+	CHECK(util::normalize_name("i believe what you said") == "ibelievewhatyousaid");
+	CHECK(util::normalize_name("AC/DC") == "acdc");
+	CHECK(util::normalize_name(R"("Heroes")") == "heroes");
+	CHECK(util::normalize_name("“Heroes”") == "heroes");   // curly quotes
+	CHECK(util::normalize_name("Re:Zero – Starting") == "rezerostarting"); // en dash
+}
+
+TEST_CASE("normalize_name: full-width ASCII and CJK punctuation") {
+	CHECK(util::normalize_name("ＡＢＣ　１２３") == "abc123");
+	CHECK(util::normalize_name("ひぐらしのなく頃に「業」") == "ひぐらしのなく頃に業");
+	CHECK(util::normalize_name("聖剣・伝説、です。") == "聖剣伝説です");
+	CHECK(util::normalize_name("佐々木") == "佐々木"); // 々 is a letter, not punctuation
+	CHECK(util::normalize_name("亜咲花") == "亜咲花");
+}
+
+TEST_CASE("normalize_name: different names stay different") {
+	CHECK(util::normalize_name("Best") != util::normalize_name("The Best of 2019"));
+	CHECK(util::normalize_name("") == "");
+	CHECK(util::normalize_name("!!!") == "");
+}

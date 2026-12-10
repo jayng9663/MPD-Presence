@@ -147,7 +147,7 @@ When a track changes, the methods in `ALBUM_ART_METHOD_ORDER` run **synchronousl
 
 - **`tag`**: take the release ID from the file's tags and check **Cover Art Archive** for a front image (`/front-500`). If that release has no art, use the release group's art instead.
 - **`fingerprint`**: query **AcoustID** with the Chromaprint fingerprint, then check Cover Art Archive for each release of every match scoring at least 0.7 (best match first).
-- **`search`**: run a **MusicBrainz text search** for the first artist + album (both must match; the date, if tagged, only ranks releases from that date first; score threshold 100). If nothing matches, it retries once with trailing bracketed text removed from the album, e.g. "Title (TV anime OP theme)" → "Title". It then checks Cover Art Archive for each match in turn, since several releases often tie at 100 and only some have art.
+- **`search`**: run a **MusicBrainz text search** for the first artist + album; the date, if tagged, only ranks releases from that date first. A result only counts if its title is the album and it is credited to the artist, ignoring case, spaces, punctuation and full-width characters (MusicBrainz's own score is relative, and its search also returns titles that merely contain the album). If nothing matches, it retries once with trailing bracketed text removed from the album, e.g. "Title (TV anime OP theme)" → "Title". It then checks Cover Art Archive for each match in turn, since several releases of an album often match and only some have art.
 
 The first method that finds art wins. If none does, the default `mpd` placeholder image is used.
 

@@ -122,8 +122,60 @@ namespace {
 
 // -- Pure JSON parsers (no network I/O), unit tested directly --
 
+namespace {
+	// Same name once case, width, spaces and punctuation are ignored. A name
+	// that is nothing but punctuation has to match exactly.
+	bool same_name(const std::string& a, const std::string& b)
+	{
+		const std::string na = util::normalize_name(a);
+		const std::string nb = util::normalize_name(b);
+		if (na.empty() || nb.empty()) return a == b;
+		return na == nb;
+	}
+
+	// The release's title is the album tag, or the tag without trailing
+	// bracketed text ("Title (TV anime OP theme)" -> "Title")
+	bool title_matches(const nlohmann::json& release, const std::string& album)
+	{
+		if (!release.contains("title") || !release["title"].is_string()) return false;
+		const std::string title = release["title"];
+		return same_name(title, album) || same_name(title, util::strip_bracket_suffix(album));
+	}
+
+	// The artist tag is the release's whole artist credit ("A feat. B"), or
+	// one of the credited artists by credited name, name or sort name
+	bool artist_matches(const nlohmann::json& release, const std::string& artist)
+	{
+		if (!release.contains("artist-credit") || !release["artist-credit"].is_array())
+			return false;
+
+		std::string fullCredit;
+		for (const auto& credit : release["artist-credit"]) {
+			if (!credit.is_object()) continue;
+			auto str = [&](const nlohmann::json& obj, const char* key) {
+				return obj.contains(key) && obj[key].is_string()
+					? obj[key].get<std::string>() : std::string{};
+			};
+
+			const std::string name = str(credit, "name");
+			fullCredit += name + str(credit, "joinphrase");
+			if (!name.empty() && same_name(name, artist)) return true;
+
+			if (credit.contains("artist") && credit["artist"].is_object()) {
+				const auto& a = credit["artist"];
+				for (const char* key : {"name", "sort-name"}) {
+					const std::string n = str(a, key);
+					if (!n.empty() && same_name(n, artist)) return true;
+				}
+			}
+		}
+		return !fullCredit.empty() && same_name(fullCredit, artist);
+	}
+}
+
 std::vector<std::pair<std::string, double>>
-parse_release_ids_search(const std::string& json, double scoreThreshold)
+parse_release_ids_search(const std::string& json, double scoreThreshold,
+		const std::string& artist, const std::string& album)
 {
 	std::vector<std::pair<std::string, double>> releaseIds;
 
@@ -142,8 +194,23 @@ parse_release_ids_search(const std::string& json, double scoreThreshold)
 					!r.contains("id") || !r["id"].is_string())
 				continue;
 			const double s = r["score"];
-			if (s >= scoreThreshold)
-				releaseIds.emplace_back(r["id"].get<std::string>(), s);
+			if (s < scoreThreshold) continue;
+
+			// MusicBrainz scores are relative (its best result is always
+			// 100) and the query matches titles that merely contain the
+			// album, so check the release really is this album and artist
+			if (!album.empty() && !title_matches(r, album)) {
+				LOG_DEBUG("Skipping release " << r["id"].get<std::string>()
+						<< ": title " << r.value("title", "") << " is not the album");
+				continue;
+			}
+			if (!artist.empty() && !artist_matches(r, artist)) {
+				LOG_DEBUG("Skipping release " << r["id"].get<std::string>()
+						<< ": not credited to " << artist);
+				continue;
+			}
+
+			releaseIds.emplace_back(r["id"].get<std::string>(), s);
 		}
 
 		// Best first; stable so ties keep MusicBrainz's order
@@ -278,7 +345,7 @@ std::vector<std::pair<std::string, double>> json_get_release_ids_search(
 		return {};
 	}
 
-	auto releaseIds = parse_release_ids_search(response, scoreThreshold);
+	auto releaseIds = parse_release_ids_search(response, scoreThreshold, artist, album);
 
 	// Cache result
 	cache::set_entry("search", cache_key, encode_search_results(releaseIds));

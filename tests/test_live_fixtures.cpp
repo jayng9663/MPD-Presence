@@ -38,7 +38,7 @@ TEST_CASE("LIVE: get_album_urls_search resolves the same track via text search")
 	// The file's ALBUM tag adds "(TVアニメ…OPテーマ)" to MusicBrainz's title
 	// "I believe what you said", so the first search finds nothing and the
 	// retry without the bracketed text has to find it.
-	auto urls = get_album_urls_search(ARTIST, ALBUM, DATE, 100.0);
+	auto urls = get_album_urls_search(ARTIST, ALBUM, DATE, 0.0); // as main.cpp
 
 	// This track has four releases tied at score 100 and the first one has
 	// no cover art, so this only succeeds because every tied release is

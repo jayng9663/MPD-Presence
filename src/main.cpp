@@ -162,7 +162,9 @@ int main(int argc, char* argv[]) {
 						// The date is optional: it only ranks releases from that date first
 						if (!firstArtist.empty() && firstArtist != "Unknown Artist" &&
 								!album.empty()  && album  != "Unknown Album") {
-							urls = get_album_urls_search(firstArtist, album, date, 100);
+							// No score threshold: MusicBrainz scores are relative, so
+							// matches are checked against the tags instead
+							urls = get_album_urls_search(firstArtist, album, date, 0);
 							if (!urls.cover_url.empty()) {
 								LOG_INFO("Album art: search succeeded");
 								break;

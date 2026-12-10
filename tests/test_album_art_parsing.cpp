@@ -99,3 +99,50 @@ TEST_CASE("parse_release_ids_search: out-of-order scores are sorted, ties keep t
 TEST_CASE("parse_release_ids_search: missing 'releases' field is handled gracefully") {
 	CHECK(parse_release_ids_search(R"({"count":0,"offset":0})", 50.0).empty());
 }
+
+TEST_CASE("parse_release_ids_search: only releases with the album's title and artist are kept") {
+	auto json = read_fixture("musicbrainz_search_higurashi.json");
+
+	// Without a score threshold, the fixture also has "I Believe What You
+	// Said" by Sati Akura (52) and 亜咲花's "Open your eyes" etc. (47):
+	// wrong artist and wrong title, both rejected.
+	auto matches = parse_release_ids_search(json, 0.0, "亜咲花", "I believe what you said");
+	REQUIRE(matches.size() == 4);
+	CHECK(matches[0].first == "fb267625-79d7-481a-ac6b-fcc9a10dd397");
+	CHECK(matches[3].first == "f270992e-efcc-4976-8679-fb8c60213316");
+
+	// The file's real tag has extra bracketed text: still the same album
+	auto withTag = parse_release_ids_search(json, 0.0, "亜咲花",
+		"I believe what you said (TVアニメ「ひぐらしのなく頃に 業」 OPテーマ)");
+	CHECK(withTag.size() == 4);
+
+	// Artist matched by sort name, title matched ignoring case
+	CHECK(parse_release_ids_search(json, 0.0, "Asaka", "I BELIEVE WHAT YOU SAID").size() == 4);
+
+	// Same title, other artist
+	auto other = parse_release_ids_search(json, 0.0, "Sati Akura", "I believe what you said");
+	REQUIRE(other.size() == 1);
+	CHECK(other[0].first.starts_with("aef80889"));
+}
+
+TEST_CASE("parse_release_ids_search: a title that only contains the album is rejected") {
+	const std::string json = R"({"releases":[
+		{"id":"best-of","score":100,"title":"The Best of 2019",
+		 "artist-credit":[{"name":"Artist","artist":{"name":"Artist","sort-name":"Artist"}}]},
+		{"id":"best","score":80,"title":"BEST",
+		 "artist-credit":[{"name":"Artist","artist":{"name":"Artist","sort-name":"Artist"}}]}
+	]})";
+	auto matches = parse_release_ids_search(json, 0.0, "Artist", "Best");
+	REQUIRE(matches.size() == 1);
+	CHECK(matches[0].first == "best");
+}
+
+TEST_CASE("parse_release_ids_search: artist tag can be the whole credit or one credited artist") {
+	const std::string json = R"({"releases":[
+		{"id":"duo","score":100,"title":"Album",
+		 "artist-credit":[{"name":"A","joinphrase":" feat. "},{"name":"B"}]}
+	]})";
+	CHECK(parse_release_ids_search(json, 0.0, "A feat. B", "Album").size() == 1);
+	CHECK(parse_release_ids_search(json, 0.0, "B", "Album").size() == 1);
+	CHECK(parse_release_ids_search(json, 0.0, "C", "Album").empty());
+}
