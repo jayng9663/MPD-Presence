@@ -52,19 +52,17 @@ TEST_CASE("parse_release_ids_search: real MusicBrainz search response, threshold
 	auto json = read_fixture("musicbrainz_search_higurashi.json");
 	auto matches = parse_release_ids_search(json, 100.0);
 
-	// KNOWN LIMITATION (documented, not fixed here): the real response
-	// contains four releases tied at score 100 (fb267625..., 8682a143...,
-	// 6ae55a42..., f270992e...). json_get_release_ids_search() only ever
-	// keeps the single first-seen best match, so this asserts the *current*
-	// behaviour rather than the ideal one. See the fingerprint test above
-	// for how the richer multi-candidate AcoustID path is able to skip a
-	// release with no cover art (fb267625... returns 404 from the Cover Art
-	// Archive) in favour of one that has art (8682a143...) -- the search
-	// path cannot currently do the same because it discards every match but
-	// the first tie.
-	REQUIRE(matches.size() == 1);
+	// The real response has four releases tied at score 100. All of them
+	// are kept, in response order, so get_album_urls_search() can move past
+	// fb267625... (no art on the Cover Art Archive, HTTP 404) to 8682a143...
+	// (has art).
+	REQUIRE(matches.size() == 4);
 	CHECK(matches[0].first == "fb267625-79d7-481a-ac6b-fcc9a10dd397");
-	CHECK(matches[0].second == doctest::Approx(100.0));
+	CHECK(matches[1].first == "8682a143-8583-4918-970f-a67d63a246bc");
+	CHECK(matches[2].first == "6ae55a42-cbd5-470c-870d-da61c1d9590f");
+	CHECK(matches[3].first == "f270992e-efcc-4976-8679-fb8c60213316");
+	for (const auto& m : matches)
+		CHECK(m.second == doctest::Approx(100.0));
 }
 
 TEST_CASE("parse_release_ids_search: threshold above every candidate yields no match") {
@@ -73,13 +71,29 @@ TEST_CASE("parse_release_ids_search: threshold above every candidate yields no m
 	CHECK(matches.empty());
 }
 
-TEST_CASE("parse_release_ids_search: lower threshold still only returns the single best") {
+TEST_CASE("parse_release_ids_search: lower threshold returns every match, best first") {
 	auto json = read_fixture("musicbrainz_search_higurashi.json");
-	// Real fixture has further ties at score 47 below the top score-100
-	// matches; the function should still only surface the best one.
+	// Real fixture: four at 100, one at 52, five at 47
 	auto matches = parse_release_ids_search(json, 40.0);
-	REQUIRE(matches.size() == 1);
+	REQUIRE(matches.size() == 10);
 	CHECK(matches[0].second == doctest::Approx(100.0));
+	CHECK(matches[4].second == doctest::Approx(52.0));
+	CHECK(matches[9].second == doctest::Approx(47.0));
+	for (size_t i = 1; i < matches.size(); ++i)
+		CHECK(matches[i - 1].second >= matches[i].second);
+}
+
+TEST_CASE("parse_release_ids_search: out-of-order scores are sorted, ties keep their order") {
+	auto matches = parse_release_ids_search(R"({"releases":[
+		{"id":"low","score":90},
+		{"id":"tie-a","score":100},
+		{"id":"tie-b","score":100},
+		{"id":"below","score":10}
+	]})", 50.0);
+	REQUIRE(matches.size() == 3);
+	CHECK(matches[0].first == "tie-a");
+	CHECK(matches[1].first == "tie-b");
+	CHECK(matches[2].first == "low");
 }
 
 TEST_CASE("parse_release_ids_search: missing 'releases' field is handled gracefully") {

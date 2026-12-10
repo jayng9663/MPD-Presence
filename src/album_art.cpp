@@ -127,32 +127,28 @@ parse_release_ids_search(const std::string& json, double scoreThreshold)
 	try {
 		auto root = nlohmann::json::parse(json);
 
-		// Find the release with the highest score above the threshold
-		double bestScore = -1.0;
-		std::string bestId;
-
-		if (root.contains("releases")) {
-			for (const auto& r : root["releases"]) {
-				// Safely check if score exists
-				if (r.contains("score") && r.contains("id")) {
-					double s = r["score"];
-					if (s >= scoreThreshold && s > bestScore) {
-						bestScore = s;
-						bestId = r["id"];
-					}
-				}
-			}
-
-			if (bestScore >= scoreThreshold && !bestId.empty()) {
-				releaseIds.emplace_back(bestId, bestScore);
-				LOG_DEBUG("Found best match with ID: " << bestId 
-						<< " and score: " << bestScore);
-			} else {
-				LOG_DEBUG("No valid matches found above threshold");
-			}
-		} else {
+		if (!root.contains("releases") || !root["releases"].is_array()) {
 			LOG_DEBUG("No 'releases' field in response");
+			return releaseIds;
 		}
+
+		// Keep every release at or above the threshold: several often tie
+		// (e.g. at 100), and the first one may have no cover art
+		for (const auto& r : root["releases"]) {
+			if (!r.contains("score") || !r["score"].is_number() ||
+					!r.contains("id") || !r["id"].is_string())
+				continue;
+			const double s = r["score"];
+			if (s >= scoreThreshold)
+				releaseIds.emplace_back(r["id"].get<std::string>(), s);
+		}
+
+		// Best first; stable so ties keep MusicBrainz's order
+		std::stable_sort(releaseIds.begin(), releaseIds.end(),
+				[](const auto& a, const auto& b) { return a.second > b.second; });
+
+		LOG_DEBUG("Found " << releaseIds.size() << " matches at or above score "
+				<< scoreThreshold);
 
 	} catch (const std::exception& e) {
 		LOG_ERR("JSON parsing error: " << e.what());
@@ -216,7 +212,9 @@ std::vector<std::pair<std::string, double>> json_get_release_ids_search(
 		const std::string& date,
 		double scoreThreshold)
 {
-	std::string cache_key = "mb:" + artist + ":" + album + ":" + date;
+	// "mb2:" since results became a list of every match; older "mb:" entries
+	// hold only the single best one and are ignored
+	std::string cache_key = "mb2:" + artist + ":" + album + ":" + date;
 
 	// Check if result is cached (on-disk JSON cache)
 	std::string cached;

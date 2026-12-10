@@ -37,13 +37,12 @@ TEST_CASE("LIVE: get_album_urls_search resolves the same track via text search")
 
 	auto urls = get_album_urls_search(ARTIST, ALBUM, DATE, 100.0);
 
-	// Documents the known single-best-match limitation: this specific track
-	// has several score-100 ties and the first one happens to lack cover
-	// art, so the text-search path is expected to come back empty even
-	// though the fingerprint path above succeeds. If this ever starts
-	// passing, the underlying multi-candidate fix landed -- update this
-	// test to assert success instead.
-	CHECK(urls.cover_url.empty());
+	// This track has four releases tied at score 100 and the first one has
+	// no cover art, so this only succeeds because every tied release is
+	// checked, not just the first.
+	CHECK_FALSE(urls.cover_url.empty());
+	if (!urls.page_url.empty())
+		CHECK(urls.page_url.find("musicbrainz.org/release/") != std::string::npos);
 }
 
 #endif // MPD_PRESENCE_ENABLE_LIVE_TESTS

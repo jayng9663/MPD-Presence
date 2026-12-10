@@ -50,8 +50,9 @@ json_get_release_ids_fingerprint(
 // tested directly against captured real API responses without making any
 // network calls.
 
-// Parses a MusicBrainz /ws/2/release/ search response and returns the
-// single best-scoring release at or above scoreThreshold (empty if none).
+// Parses a MusicBrainz /ws/2/release/ search response and returns every
+// release scoring at or above scoreThreshold, best first (ties keep the
+// response order).
 std::vector<std::pair<std::string, double>>
 parse_release_ids_search(const std::string& json, double scoreThreshold);
 
