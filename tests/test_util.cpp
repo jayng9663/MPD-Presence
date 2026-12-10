@@ -141,3 +141,25 @@ TEST_CASE("lucene_escape: every query syntax character is escaped") {
 	CHECK(util::lucene_escape("2020-10-14") == R"(2020\-10\-14)");
 	CHECK(util::lucene_escape("AC/DC: Live!") == R"(AC\/DC\: Live\!)");
 }
+
+TEST_CASE("strip_bracket_suffix: removes trailing bracketed text") {
+	CHECK(util::strip_bracket_suffix(
+		"I believe what you said (TVアニメ「ひぐらしのなく頃に 業」 OPテーマ)")
+		== "I believe what you said");
+	CHECK(util::strip_bracket_suffix("Album [Remastered]") == "Album");
+	CHECK(util::strip_bracket_suffix("Album (Deluxe) [Remastered]  ") == "Album");
+	CHECK(util::strip_bracket_suffix("アルバム（初回限定盤）") == "アルバム");
+	CHECK(util::strip_bracket_suffix("アルバム 【通常盤】") == "アルバム");
+	CHECK(util::strip_bracket_suffix("Album (Live (2019))") == "Album");
+}
+
+TEST_CASE("strip_bracket_suffix: leaves titles without a trailing bracket alone") {
+	CHECK(util::strip_bracket_suffix("") == "");
+	CHECK(util::strip_bracket_suffix("Plain Title") == "Plain Title");
+	CHECK(util::strip_bracket_suffix("Plain Title  ") == "Plain Title  ");
+	CHECK(util::strip_bracket_suffix("(What's the Story) Morning Glory?")
+		== "(What's the Story) Morning Glory?");
+	// Nothing would be left, or the bracket isn't closed properly
+	CHECK(util::strip_bracket_suffix("[Untitled]") == "[Untitled]");
+	CHECK(util::strip_bracket_suffix("Album missing)") == "Album missing)");
+}

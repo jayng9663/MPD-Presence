@@ -29,6 +29,12 @@ namespace util {
 	// inside release:"..." in a MusicBrainz search.
 	std::string lucene_escape(const std::string& text);
 
+	// Remove bracketed text at the end of a title, with the spaces before
+	// it: "Title (TV anime OP) [Remastered]" -> "Title". Handles (), [],
+	// full-width （） and 【】, including nested pairs. Returns the input
+	// unchanged if nothing would be left.
+	std::string strip_bracket_suffix(const std::string& title);
+
 	// Make UTF-8 text fit a Discord activity field, which Discord rejects
 	// (dropping the whole update) unless it is 2..maxLen characters long.
 	// Length is counted in UTF-16 units, as Discord does, so emoji count as 2.

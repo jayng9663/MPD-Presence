@@ -57,6 +57,43 @@ namespace util {
 		return out;
 	}
 
+	std::string strip_bracket_suffix(const std::string& title) {
+		static constexpr std::pair<std::string_view, std::string_view> PAIRS[] = {
+			{"(", ")"}, {"[", "]"}, {"\uFF08", "\uFF09"}, {"\u3010", "\u3011"},
+		};
+
+		auto rtrim = [](std::string_view v) {
+			while (!v.empty() && (v.back() == ' ' || v.back() == '\t')) v.remove_suffix(1);
+			return v;
+		};
+
+		std::string_view rest = rtrim(title);
+		bool any = false;
+		for (bool stripped = true; stripped;) {
+			stripped = false;
+			for (const auto& [open, close] : PAIRS) {
+				if (!rest.ends_with(close)) continue;
+
+				// Walk back to the matching opener. UTF-8 never matches a
+				// multi-byte bracket in the middle of another character.
+				int depth = 0;
+				for (size_t pos = rest.size() - close.size() + 1; pos-- > 0;) {
+					if (rest.substr(pos).starts_with(close)) ++depth;
+					else if (rest.substr(pos).starts_with(open) && --depth == 0) {
+						const auto shorter = rtrim(rest.substr(0, pos));
+						if (!shorter.empty()) {
+							rest = shorter;
+							stripped = any = true;
+						}
+						break;
+					}
+				}
+				break;
+			}
+		}
+		return any ? std::string(rest) : title;
+	}
+
 	namespace {
 		// Byte length and UTF-16 length of the UTF-8 sequence starting at
 		// text[pos]. Invalid bytes count as one byte / one unit each.

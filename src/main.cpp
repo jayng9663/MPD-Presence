@@ -159,9 +159,9 @@ int main(int argc, char* argv[]) {
 							}
 						}
 					} else if (method == "search") {
+						// The date is optional: it only ranks releases from that date first
 						if (!firstArtist.empty() && firstArtist != "Unknown Artist" &&
-								!album.empty()  && album  != "Unknown Album"  &&
-								!date.empty()   && date   != "Unknown Date") {
+								!album.empty()  && album  != "Unknown Album") {
 							urls = get_album_urls_search(firstArtist, album, date, 100);
 							if (!urls.cover_url.empty()) {
 								LOG_INFO("Album art: search succeeded");

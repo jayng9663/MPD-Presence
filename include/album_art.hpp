@@ -10,6 +10,8 @@ struct AlbumUrls {
 	std::string page_url;
 };
 
+// Searches MusicBrainz for the release; if nothing matches, retries once
+// with trailing bracketed text removed from the album. date may be empty.
 AlbumUrls get_album_urls_search(
 		const std::string& artist,
 		const std::string& album,
@@ -27,6 +29,13 @@ AlbumUrls get_album_urls_fingerprint(
 AlbumUrls get_album_urls_mbid(
 		const std::string& releaseId,
 		const std::string& releaseGroupId);
+
+// MusicBrainz search query (before URL encoding): artist and album must
+// match, the date (may be empty) only ranks matching releases first
+std::string build_search_query(
+		const std::string& artist,
+		const std::string& album,
+		const std::string& date);
 
 // MusicBrainz search
 std::vector<std::pair<std::string, double>>
