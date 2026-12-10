@@ -35,7 +35,10 @@ TEST_CASE("LIVE: get_album_urls_fingerprint resolves real cover art end-to-end")
 TEST_CASE("LIVE: get_album_urls_search resolves the same track via text search") {
 	using namespace fixtures::higurashi;
 
-	auto urls = get_album_urls_search(ARTIST, ALBUM, DATE, 100.0);
+	// MusicBrainz titles this release just "I believe what you said". The
+	// file's ALBUM tag adds "(TVアニメ…OPテーマ)", and since every search
+	// term must match (AND), searching with the full tag finds nothing.
+	auto urls = get_album_urls_search(ARTIST, "I believe what you said", DATE, 100.0);
 
 	// This track has four releases tied at score 100 and the first one has
 	// no cover art, so this only succeeds because every tied release is
