@@ -10,6 +10,7 @@
 #include <unistd.h>
 #include "logger.hpp"
 #include "config.hpp"
+#include "util.hpp"
 // Private header of discord-presence, used to reset its reconnect backoff (see below)
 #include "../lib/discord-presence/src/backoff.hpp"
 
@@ -30,6 +31,11 @@ static std::string Button2Url;
 static std::mutex rpcMutex;
 
 static constexpr int64_t DISCORD_RATE_LIMIT_SECONDS = 16;
+
+// Discord rejects the whole activity if a field is outside its length limits
+static constexpr size_t DISCORD_TEXT_MAX         = 128;
+static constexpr size_t DISCORD_BUTTON_LABEL_MAX = 32;
+
 static int64_t  g_lastPushTime   = 0;
 static bool     g_pendingUpdate  = false;
 static bool     g_hasPresence    = false; // false while idle/cleared
@@ -175,9 +181,9 @@ void rpc_set_current_song(const std::string& details,
 		int64_t endTime)
 {
 	std::lock_guard<std::mutex> lock(rpcMutex);
-	currentDetails   = details;
-	currentState     = state;
-	currentImageText = largeImageText;
+	currentDetails   = util::fit_discord_text(details, DISCORD_TEXT_MAX);
+	currentState     = util::fit_discord_text(state, DISCORD_TEXT_MAX);
+	currentImageText = util::fit_discord_text(largeImageText, DISCORD_TEXT_MAX);
 	LargeImageKey    = "mpd";
 	StartTime        = startTime;
 	EndTime          = endTime;
@@ -226,14 +232,14 @@ void rpc_set_paused(bool paused) {
 
 void rpc_set_button1(const std::string& label, const std::string& url) {
 	std::lock_guard<std::mutex> lock(rpcMutex);
-	Button1Label = label;
+	Button1Label = util::fit_discord_text(label, DISCORD_BUTTON_LABEL_MAX);
 	Button1Url   = url;
 	LOG_DEBUG("Button1 = " << label << " (" << url << ")");
 }
 
 void rpc_set_button2(const std::string& label, const std::string& url) {
 	std::lock_guard<std::mutex> lock(rpcMutex);
-	Button2Label = label;
+	Button2Label = util::fit_discord_text(label, DISCORD_BUTTON_LABEL_MAX);
 	Button2Url   = url;
 	LOG_DEBUG("Button2 = " << label << " (" << url << ")");
 }
@@ -261,9 +267,9 @@ bool rpc_flush_if_pending(int64_t newStartTime, int64_t newEndTime) {
 void rpc_load_button_settings() {
 	std::lock_guard<std::mutex> lock(rpcMutex);
 
-	if (!config::BUTTON1LABEL.empty()) Button1Label = std::string(config::BUTTON1LABEL);
+	if (!config::BUTTON1LABEL.empty()) Button1Label = util::fit_discord_text(std::string(config::BUTTON1LABEL), DISCORD_BUTTON_LABEL_MAX);
 	if (!config::BUTTON1URL.empty())   Button1Url   = std::string(config::BUTTON1URL);
-	if (!config::BUTTON2LABEL.empty()) Button2Label = std::string(config::BUTTON2LABEL);
+	if (!config::BUTTON2LABEL.empty()) Button2Label = util::fit_discord_text(std::string(config::BUTTON2LABEL), DISCORD_BUTTON_LABEL_MAX);
 	if (!config::BUTTON2URL.empty())   Button2Url   = std::string(config::BUTTON2URL);
 
 	LOG_DEBUG("Button1: '" << Button1Label << "' -> '" << Button1Url << "'");

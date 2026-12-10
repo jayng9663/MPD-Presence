@@ -64,3 +64,42 @@ TEST_CASE("year_from_date: full date, year only, and non-date input") {
 	CHECK(util::year_from_date("08") == "08");
 	CHECK(util::year_from_date("Unknown") == "Unknown");
 }
+
+TEST_CASE("fit_discord_text: short text is unchanged, empty stays empty") {
+	CHECK(util::fit_discord_text("", 128) == "");
+	CHECK(util::fit_discord_text("ab", 128) == "ab");
+	CHECK(util::fit_discord_text("碧天伴走", 128) == "碧天伴走");
+}
+
+TEST_CASE("fit_discord_text: one character is padded to two") {
+	CHECK(util::fit_discord_text("X", 128) == "X​");
+	CHECK(util::fit_discord_text("碧", 128) == "碧​");
+}
+
+TEST_CASE("fit_discord_text: exactly maxLen is kept, one more is cut with an ellipsis") {
+	const std::string exact(128, 'a');
+	CHECK(util::fit_discord_text(exact, 128) == exact);
+
+	const std::string over(129, 'a');
+	CHECK(util::fit_discord_text(over, 128) == std::string(127, 'a') + "…");
+}
+
+TEST_CASE("fit_discord_text: counts characters, not bytes, and never splits one") {
+	// 128 three-byte CJK characters = 384 bytes but only 128 characters
+	std::string cjk;
+	for (int i = 0; i < 128; ++i) cjk += "業";
+	CHECK(util::fit_discord_text(cjk, 128) == cjk);
+
+	std::string longer = cjk + "業";
+	std::string expected;
+	for (int i = 0; i < 127; ++i) expected += "業";
+	CHECK(util::fit_discord_text(longer, 128) == expected + "…");
+}
+
+TEST_CASE("fit_discord_text: emoji count as two units (UTF-16 surrogate pair)") {
+	std::string emoji;
+	for (int i = 0; i < 3; ++i) emoji += "🎵"; // 6 units
+	CHECK(util::fit_discord_text(emoji, 6) == emoji);
+	// maxLen 5: room for 4 units before the ellipsis -> two emoji
+	CHECK(util::fit_discord_text(emoji, 5) == "🎵🎵…");
+}

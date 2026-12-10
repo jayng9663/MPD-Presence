@@ -1,6 +1,7 @@
 #include "util.hpp"
 #include <sstream>
 #include <cctype>
+#include <utility>
 
 namespace util {
 
@@ -34,6 +35,46 @@ namespace util {
 		for (size_t i = 0; i < 4; ++i)
 			if (!std::isdigit(static_cast<unsigned char>(date[i]))) return date;
 		return date.substr(0, 4);
+	}
+
+	namespace {
+		// Byte length and UTF-16 length of the UTF-8 sequence starting at
+		// text[pos]. Invalid bytes count as one byte / one unit each.
+		std::pair<size_t, size_t> utf8_char_at(const std::string& text, size_t pos) {
+			const auto c = static_cast<unsigned char>(text[pos]);
+			size_t bytes = 1, units = 1;
+			if      ((c & 0xE0) == 0xC0) bytes = 2;
+			else if ((c & 0xF0) == 0xE0) bytes = 3;
+			else if ((c & 0xF8) == 0xF0) { bytes = 4; units = 2; } // surrogate pair
+			if (pos + bytes > text.size()) bytes = text.size() - pos;
+			return {bytes, units};
+		}
+	}
+
+	std::string fit_discord_text(const std::string& text, size_t maxLen) {
+		static const std::string ELLIPSIS = "…";     // 1 UTF-16 unit
+		static const std::string PADDING  = "​";     // zero-width space
+
+		size_t units = 0;
+		for (size_t pos = 0; pos < text.size();) {
+			const auto [b, u] = utf8_char_at(text, pos);
+			units += u;
+			pos   += b;
+		}
+
+		if (units == 0) return text;
+		if (units == 1) return text + PADDING;
+		if (units <= maxLen) return text;
+
+		// Keep whole characters up to maxLen - 1 units, leaving room for "…"
+		size_t pos = 0, kept = 0;
+		while (pos < text.size()) {
+			const auto [b, u] = utf8_char_at(text, pos);
+			if (kept + u > maxLen - 1) break;
+			kept += u;
+			pos  += b;
+		}
+		return text.substr(0, pos) + ELLIPSIS;
 	}
 
 } // namespace util
