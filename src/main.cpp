@@ -10,6 +10,7 @@
 #include "rpc.hpp"
 #include "mpd.hpp"
 #include "album_art.hpp"
+#include "cache.hpp"
 #include "logger.hpp"
 #include "util.hpp"
 
@@ -46,6 +47,9 @@ int main(int argc, char* argv[]) {
 	if (verbose) Logger::get().setLevel(LogLevel::DEBUG);
 	if (!logFile.empty() && !Logger::get().setFile(logFile.c_str()))
 		LOG_WARN("Could not open log file: " << logFile);
+
+	// On-disk lookup cache (~/.local/share/mpd-presence/cache.json)
+	cache::init_cache(cache::cache_file_path());
 
 	// Album art method order
 	artMethods = util::split_trim(std::string(config::ALBUM_ART_METHOD_ORDER), ',');
@@ -224,6 +228,9 @@ int main(int argc, char* argv[]) {
 
 		rpc_reconnect_if_needed();
 
+		// Persist any new cache entries (no-op unless something changed)
+		cache::save_if_dirty();
+
 		lastElapsed  = elapsed;
 		lastPaused   = paused;
 		lastPollTime = now;
@@ -231,6 +238,7 @@ int main(int argc, char* argv[]) {
 	}
 
 	LOG_INFO("Received signal " << stopSignal << ", stopping...");
+	cache::save_if_dirty();
 	rpc_shutdown();
 	LOG_INFO("Discord RPC shutdown complete");
 	return 0;

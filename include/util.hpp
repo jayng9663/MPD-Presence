@@ -19,4 +19,12 @@ namespace util {
 	// unchanged if it doesn't start with four digits.
 	std::string year_from_date(const std::string& date);
 
+	// Make UTF-8 text fit a Discord activity field, which Discord rejects
+	// (dropping the whole update) unless it is 2..maxLen characters long.
+	// Length is counted in UTF-16 units, as Discord does, so emoji count as 2.
+	// Too long -> cut at a character boundary and end with "…".
+	// One character -> padded with a zero-width space. Empty stays empty
+	// (the field is then left out of the activity).
+	std::string fit_discord_text(const std::string& text, size_t maxLen);
+
 } // namespace util
