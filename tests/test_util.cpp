@@ -103,3 +103,86 @@ TEST_CASE("fit_discord_text: emoji count as two units (UTF-16 surrogate pair)") 
 	// maxLen 5: room for 4 units before the ellipsis -> two emoji
 	CHECK(util::fit_discord_text(emoji, 5) == "🎵🎵…");
 }
+
+TEST_CASE("path_in_folder: matches the folder and anything inside it") {
+	CHECK(util::path_in_folder("/music/ASMR/track.flac", "/music/ASMR"));
+	CHECK(util::path_in_folder("/music/ASMR/sub/track.flac", "/music/ASMR"));
+	CHECK(util::path_in_folder("/music/ASMR", "/music/ASMR"));
+	CHECK(util::path_in_folder("/music/ASMR/track.flac", "/music/ASMR/"));
+}
+
+TEST_CASE("path_in_folder: a folder whose name only starts the same doesn't match") {
+	CHECK_FALSE(util::path_in_folder("/music/ASMR Collection/track.flac", "/music/ASMR"));
+	CHECK_FALSE(util::path_in_folder("/music/ASMRtrack.flac", "/music/ASMR"));
+	CHECK_FALSE(util::path_in_folder("/music/Other/track.flac", "/music/ASMR"));
+	CHECK_FALSE(util::path_in_folder("/mus", "/music"));
+}
+
+TEST_CASE("path_in_folder: non-ASCII folder names") {
+	const std::string dir = "/home/user/Music/音楽・Live";
+	CHECK(util::path_in_folder(dir + "/a.flac", dir));
+	CHECK_FALSE(util::path_in_folder(dir + " 2/a.flac", dir));
+}
+
+TEST_CASE("lucene_escape: plain text is unchanged") {
+	CHECK(util::lucene_escape("") == "");
+	CHECK(util::lucene_escape("David Bowie") == "David Bowie");
+	CHECK(util::lucene_escape("亜咲花") == "亜咲花");
+}
+
+TEST_CASE("lucene_escape: quotes and backslashes can't break out of a phrase") {
+	CHECK(util::lucene_escape(R"("Heroes")") == R"(\"Heroes\")");
+	CHECK(util::lucene_escape(R"(a\b)") == R"(a\\b)");
+}
+
+TEST_CASE("lucene_escape: every query syntax character is escaped") {
+	CHECK(util::lucene_escape("+-&|!(){}[]^\"~*?:\\/") ==
+			R"(\+\-\&\|\!\(\)\{\}\[\]\^\"\~\*\?\:\\\/)");
+	CHECK(util::lucene_escape("2020-10-14") == R"(2020\-10\-14)");
+	CHECK(util::lucene_escape("AC/DC: Live!") == R"(AC\/DC\: Live\!)");
+}
+
+TEST_CASE("strip_bracket_suffix: removes trailing bracketed text") {
+	CHECK(util::strip_bracket_suffix(
+		"I believe what you said (TVアニメ「ひぐらしのなく頃に 業」 OPテーマ)")
+		== "I believe what you said");
+	CHECK(util::strip_bracket_suffix("Album [Remastered]") == "Album");
+	CHECK(util::strip_bracket_suffix("Album (Deluxe) [Remastered]  ") == "Album");
+	CHECK(util::strip_bracket_suffix("アルバム（初回限定盤）") == "アルバム");
+	CHECK(util::strip_bracket_suffix("アルバム 【通常盤】") == "アルバム");
+	CHECK(util::strip_bracket_suffix("Album (Live (2019))") == "Album");
+}
+
+TEST_CASE("strip_bracket_suffix: leaves titles without a trailing bracket alone") {
+	CHECK(util::strip_bracket_suffix("") == "");
+	CHECK(util::strip_bracket_suffix("Plain Title") == "Plain Title");
+	CHECK(util::strip_bracket_suffix("Plain Title  ") == "Plain Title  ");
+	CHECK(util::strip_bracket_suffix("(What's the Story) Morning Glory?")
+		== "(What's the Story) Morning Glory?");
+	// Nothing would be left, or the bracket isn't closed properly
+	CHECK(util::strip_bracket_suffix("[Untitled]") == "[Untitled]");
+	CHECK(util::strip_bracket_suffix("Album missing)") == "Album missing)");
+}
+
+TEST_CASE("normalize_name: ignores case, spaces and punctuation") {
+	CHECK(util::normalize_name("I Believe What You Said") == "ibelievewhatyousaid");
+	CHECK(util::normalize_name("i believe what you said") == "ibelievewhatyousaid");
+	CHECK(util::normalize_name("AC/DC") == "acdc");
+	CHECK(util::normalize_name(R"("Heroes")") == "heroes");
+	CHECK(util::normalize_name("“Heroes”") == "heroes");   // curly quotes
+	CHECK(util::normalize_name("Re:Zero – Starting") == "rezerostarting"); // en dash
+}
+
+TEST_CASE("normalize_name: full-width ASCII and CJK punctuation") {
+	CHECK(util::normalize_name("ＡＢＣ　１２３") == "abc123");
+	CHECK(util::normalize_name("ひぐらしのなく頃に「業」") == "ひぐらしのなく頃に業");
+	CHECK(util::normalize_name("聖剣・伝説、です。") == "聖剣伝説です");
+	CHECK(util::normalize_name("佐々木") == "佐々木"); // 々 is a letter, not punctuation
+	CHECK(util::normalize_name("亜咲花") == "亜咲花");
+}
+
+TEST_CASE("normalize_name: different names stay different") {
+	CHECK(util::normalize_name("Best") != util::normalize_name("The Best of 2019"));
+	CHECK(util::normalize_name("") == "");
+	CHECK(util::normalize_name("!!!") == "");
+}

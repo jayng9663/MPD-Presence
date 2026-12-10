@@ -93,7 +93,7 @@ int main(int argc, char* argv[]) {
 				for (const auto& p : ignoreList) {
 					// Strip leading slash so "/ASMR" matches "music_folder/ASMR/..."
 					const std::string rel = (!p.empty() && p[0] == '/') ? p.substr(1) : p;
-					if (fp.find(musicFolder + rel) == 0) return true;
+					if (util::path_in_folder(fp, musicFolder + rel)) return true;
 				}
 				return false;
 			}();
@@ -159,10 +159,12 @@ int main(int argc, char* argv[]) {
 							}
 						}
 					} else if (method == "search") {
+						// The date is optional: it only ranks releases from that date first
 						if (!firstArtist.empty() && firstArtist != "Unknown Artist" &&
-								!album.empty()  && album  != "Unknown Album"  &&
-								!date.empty()   && date   != "Unknown Date") {
-							urls = get_album_urls_search(firstArtist, album, date, 100);
+								!album.empty()  && album  != "Unknown Album") {
+							// No score threshold: MusicBrainz scores are relative, so
+							// matches are checked against the tags instead
+							urls = get_album_urls_search(firstArtist, album, date, 0);
 							if (!urls.cover_url.empty()) {
 								LOG_INFO("Album art: search succeeded");
 								break;

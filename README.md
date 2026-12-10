@@ -41,7 +41,7 @@ flowchart TD
     subgraph lookup [Album art lookup, in ALBUM_ART_METHOD_ORDER]
         next{Next method?} -->|tag| tag[Release ID<br>from file tags]
         next -->|fingerprint| fp[AcoustID lookup of<br>audio fingerprint]
-        next -->|search| search[MusicBrainz search on<br>artist + album + date]
+        next -->|search| search[MusicBrainz search on<br>artist + album, date if tagged]
         tag --> caa{Front cover on<br>Cover Art Archive?}
         fp --> caa
         search --> caa
@@ -90,7 +90,7 @@ to take effect.
 |---|---|---|
 | `tag` | `MUSICBRAINZ_ALBUMID` / `MUSICBRAINZ_RELEASEGROUPID` tags | Exact and instant for libraries tagged with [Picard](https://picard.musicbrainz.org/). Release-group IDs need libmpdclient ≥ 2.22. |
 | `fingerprint` | AcoustID lookup of the audio fingerprint | MPD decodes the file to compute it, so it only runs when this method is reached. |
-| `search` | MusicBrainz search on artist + album + date | Needs all three tags. |
+| `search` | MusicBrainz search on artist + album (+ date if tagged) | Needs artist and album tags. |
 
 ### Playing / paused icon
 
@@ -146,8 +146,8 @@ The process runs in the foreground. Stop it with `Ctrl+C` or `SIGTERM`.
 When a track changes, the methods in `ALBUM_ART_METHOD_ORDER` run **synchronously**, in order, before the presence update is pushed:
 
 - **`tag`**: take the release ID from the file's tags and check **Cover Art Archive** for a front image (`/front-500`). If that release has no art, use the release group's art instead.
-- **`fingerprint`**: query **AcoustID** with the Chromaprint fingerprint, then check Cover Art Archive for each matching release.
-- **`search`**: run a **MusicBrainz text search** on the first artist + album + date (score threshold 100), then check Cover Art Archive for the best match.
+- **`fingerprint`**: query **AcoustID** with the Chromaprint fingerprint, then check Cover Art Archive for each release of every match scoring at least 0.7 (best match first).
+- **`search`**: run a **MusicBrainz text search** for the first artist + album; the date, if tagged, only ranks releases from that date first. A result only counts if its title is the album and it is credited to the artist, ignoring case, spaces, punctuation and full-width characters (MusicBrainz's own score is relative, and its search also returns titles that merely contain the album). If nothing matches, it retries once with trailing bracketed text removed from the album, e.g. "Title (TV anime OP theme)" → "Title". It then checks Cover Art Archive for each match in turn, since several releases of an album often match and only some have art.
 
 The first method that finds art wins. If none does, the default `mpd` placeholder image is used.
 
