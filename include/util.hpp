@@ -19,6 +19,29 @@ namespace util {
 	// unchanged if it doesn't start with four digits.
 	std::string year_from_date(const std::string& date);
 
+	// Whether 'path' is the folder 'dir' or inside it, comparing whole path
+	// parts: "Music/ASMR/a.flac" is in "Music/ASMR", "Music/ASMR Collection/
+	// a.flac" is not. A trailing '/' on 'dir' is ignored.
+	bool path_in_folder(const std::string& path, const std::string& dir);
+
+	// Backslash-escape Lucene query syntax characters (+ - & | ! ( ) { } [ ]
+	// ^ " ~ * ? : \ /) so text from tags is searched for literally, e.g.
+	// inside release:"..." in a MusicBrainz search.
+	std::string lucene_escape(const std::string& text);
+
+	// Remove bracketed text at the end of a title, with the spaces before
+	// it: "Title (TV anime OP) [Remastered]" -> "Title". Handles (), [],
+	// full-width （） and 【】, including nested pairs. Returns the input
+	// unchanged if nothing would be left.
+	std::string strip_bracket_suffix(const std::string& title);
+
+	// Reduce a title or artist name to what matters for "is this the same
+	// name": ASCII letters lowercased, full-width ASCII turned into normal
+	// ASCII ("ＡＢＣ" -> "abc"), and spaces and punctuation (ASCII, curly
+	// quotes, dashes, CJK brackets and marks such as 「」・、) removed.
+	// Other letters and digits, e.g. Japanese, are kept as they are.
+	std::string normalize_name(const std::string& text);
+
 	// Make UTF-8 text fit a Discord activity field, which Discord rejects
 	// (dropping the whole update) unless it is 2..maxLen characters long.
 	// Length is counted in UTF-16 units, as Discord does, so emoji count as 2.

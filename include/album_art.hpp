@@ -10,6 +10,8 @@ struct AlbumUrls {
 	std::string page_url;
 };
 
+// Searches MusicBrainz for the release; if nothing matches, retries once
+// with trailing bracketed text removed from the album. date may be empty.
 AlbumUrls get_album_urls_search(
 		const std::string& artist,
 		const std::string& album,
@@ -27,6 +29,13 @@ AlbumUrls get_album_urls_fingerprint(
 AlbumUrls get_album_urls_mbid(
 		const std::string& releaseId,
 		const std::string& releaseGroupId);
+
+// MusicBrainz search query (before URL encoding): artist and album must
+// match, the date (may be empty) only ranks matching releases first
+std::string build_search_query(
+		const std::string& artist,
+		const std::string& album,
+		const std::string& date);
 
 // MusicBrainz search
 std::vector<std::pair<std::string, double>>
@@ -50,15 +59,21 @@ json_get_release_ids_fingerprint(
 // tested directly against captured real API responses without making any
 // network calls.
 
-// Parses a MusicBrainz /ws/2/release/ search response and returns the
-// single best-scoring release at or above scoreThreshold (empty if none).
+// Parses a MusicBrainz /ws/2/release/ search response and returns every
+// release scoring at or above scoreThreshold, best first (ties keep the
+// response order). When album / artist are given, a release is only kept
+// if its title is the album (or the album without trailing bracketed text)
+// and it is credited to the artist, ignoring case, width, spaces and
+// punctuation.
 std::vector<std::pair<std::string, double>>
-parse_release_ids_search(const std::string& json, double scoreThreshold);
+parse_release_ids_search(const std::string& json, double scoreThreshold,
+		const std::string& artist = {}, const std::string& album = {});
 
 // Parses an AcoustID /v2/lookup response and returns the release IDs of
-// the first (highest-confidence) matching recording, in response order.
+// every result scoring at least minScore (0..1), best result first, without
+// duplicates.
 std::vector<std::string>
-parse_release_ids_fingerprint(const std::string& json);
+parse_release_ids_fingerprint(const std::string& json, double minScore = 0.7);
 
 // Cover Art Archive / MusicBrainz URL helpers
 bool cover_art_exists(const std::string& id);
